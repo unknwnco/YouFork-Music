@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Where releases are published (see .github/workflows/release.yml and docs/updates.md).
-const releasesRepo = String.fromEnvironment('YOUFORK_MUSIC_REPO');
+const releasesRepo = String.fromEnvironment('YOUFORK_MUSIC_REPO', defaultValue: 'unknwn-co/YouFork-Music');
 const releasesPageUrl = 'https://github.com/$releasesRepo/releases/latest';
 
 /// The installed app, as reported by the platform.

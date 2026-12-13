@@ -38,7 +38,7 @@ Future<void> main() async {
   final audioHandler = await AudioService.init<YouPipeAudioHandler>(
     builder: () => YouPipeAudioHandler(resolver),
     config: const AudioServiceConfig(
-      androidNotificationChannelId: 'com.unknwnco.musicverse.playback',
+      androidNotificationChannelId: 'com.unknwnco.youforkmusic.playback',
       androidNotificationChannelName: 'Playback',
       androidNotificationIcon: 'drawable/youfork_music_mark',
       androidStopForegroundOnPause: false,

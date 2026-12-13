@@ -1,6 +1,6 @@
 # UI
 
-The YouFork Music build uses package `com.unknwnco.musicverse` and the supplied play badge in the header, launcher, splash, media notification and playback bubble. The following describes the upstream branding.
+The YouFork Music build uses package `com.unknwnco.youforkmusic` and the supplied play badge in the header, launcher, splash, media notification and playback bubble. The following describes the upstream branding.
 
 In YouFork Music, the top-bar avatar opens Settings. Tap the signed-in account photo under Settings → Account to open the native channel picker. Swiping up on the handle below the full player's tabs opens Up next.
 

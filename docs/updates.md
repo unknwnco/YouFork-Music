@@ -2,8 +2,7 @@
 
 The release workflow compiles YouFork Music with the GitHub repository that runs it, using
 `YOUFORK_MUSIC_REPO=owner/repository`. It checks that repository’s public GitHub Releases,
-independently of upstream. For a local build, pass the same `--dart-define` explicitly.
-Local builds without a repository set do not check for updates.
+independently of upstream. Local builds default to `unknwn-co/YouFork-Music`. Set `YOUFORK_MUSIC_REPO` to an empty value to disable remote checks for a local build.
 
 - The first check runs at startup. After 15 minutes, returning to an idle app can check again.
 - The latest stable release with a compatible, verifiable APK is required when its version exceeds
@@ -26,4 +25,4 @@ Local builds without a repository set do not check for updates.
 4. Reopen the first version. Confirm that the required update screen appears, the APK is downloaded
    in-app, Android confirms installation, and the new version opens with the original data.
 
-Previously distributed builds without this updater cannot be forced to update remotely.
+Android treats `com.unknwnco.youforkmusic` as a separate app from the previous `com.unknwnco.musicverse` package. Install the first signed release of the new package separately. Subsequent releases must retain the new package ID and the same signing key. Previously distributed builds are not retroactively controlled by this updater.
