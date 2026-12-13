@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resources looked up by name at runtime, which release resource shrinking can't see.
+     youfork_music_mark: audio_service's notification icon (androidNotificationIcon in lib/main.dart). -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/youfork_music_mark" />

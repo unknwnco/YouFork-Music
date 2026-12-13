@@ -1,0 +1,57 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:youpipe_music/data/updater.dart';
+import 'package:youpipe_music/providers.dart';
+
+const _apk = ReleaseAsset(name: 'YouFork-Music-v1.0.2-arm64-v8a.apk', url: '', size: 1);
+const _release = AvailableUpdate(
+  release: ReleaseInfo(tag: 'v1.0.2', notes: '', pageUrl: '', assets: [_apk]),
+  apk: _apk,
+);
+
+class _ReleaseServer extends Updater {
+  _ReleaseServer() : super(repository: 'example/YouFork-Music');
+  String installed = '1.0.1';
+  bool offline = false;
+
+  @override
+  Future<AppInfo> appInfo() async => AppInfo(versionName: installed, versionCode: 1, abis: const ['arm64-v8a']);
+
+  @override
+  Future<AvailableUpdate?> check() async {
+    if (offline) throw UpdateException('NETWORK', 'Offline');
+    return isNewerVersion(_release.version, installed) ? _release : null;
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('a required version survives a restart offline and clears after updating', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final updater = _ReleaseServer();
+
+    ProviderContainer session() => ProviderContainer.test(
+      overrides: [prefsProvider.overrideWithValue(prefs), updaterProvider.overrideWithValue(updater)],
+    );
+
+    final first = session();
+    expect(first.read(updateProvider), isA<UpdateChecking>());
+    await first.read(updateProvider.notifier).checkRequired();
+    expect(first.read(updateProvider), isA<UpdateAvailable>());
+    expect(prefs.getString('requiredUpdateVersion'), '1.0.2');
+
+    updater.offline = true;
+    final restarted = session();
+    await restarted.read(updateProvider.notifier).checkRequired();
+    expect((restarted.read(updateProvider) as UpdateFailed).requiredVersion, '1.0.2');
+
+    updater.installed = '1.0.2';
+    final updated = session();
+    await updated.read(updateProvider.notifier).checkRequired();
+    expect(updated.read(updateProvider), isA<UpdateIdle>());
+    expect(prefs.containsKey('requiredUpdateVersion'), isFalse);
+  });
+}
