@@ -58,9 +58,10 @@ Request bodies, headers and ID prefixes for every endpoint are listed in [apis.m
 - **The anonymous `next` response no longer links a song to its music video.** As of 2026-09, the `playlistPanelVideoWrapperRenderer.counterpart` / `segmentMap` that YouTube Music once sent is missing for WEB_REMIX, ANDROID_MUSIC and IOS_MUSIC, with `isAudioOnly` true or false. It may still exist for signed-in users.
 - So `InnerTube.musicVideoFor(song)` works like this:
   - a song that already is a video (`isVideo`) plays itself;
-  - otherwise it runs a **Videos search** for `"<title> <first artist>"`;
-  - `pickMusicVideo` (`innertube/music_video.dart`) takes the first video whose title contains the song title (brackets stripped from the inside out, e.g. `[… (TM) …]`) and that shares an artist, or names one in its title.
-- It's a heuristic: it can miss, and it can pick a live or lyric video. `MusicVideoFinder` (providers.dart) caches the answer per song.
+  - otherwise it runs a **Videos search** for `"<title> <first artist>"`, followed by a focused official-video search when the first page lacks an official match;
+  - `pickMusicVideo` (`innertube/music_video.dart`) requires a whole title match after removing recognized release labels and artist credits, an artist match, and compatible durations when available. It preserves live, remix and part qualifiers;
+  - YouTube Music's `MUSIC_VIDEO_TYPE_OMV` classification and matching artist channel IDs take priority. Artist-name matches are useful when an ID is absent. A compatible lyric video, including subtitled versions, is a fallback.
+- The search can miss an official video whose metadata differs. Without a confident match the switch stays disabled. `MusicVideoFinder` (providers.dart) caches the answer per song.
 - The player also uses it to play an unavailable song's audio (playback.md, "Unavailable songs").
 - Without a segment map, song and video positions aren't aligned. Switching keeps the same timestamp.
 

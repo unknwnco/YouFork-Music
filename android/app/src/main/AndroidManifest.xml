@@ -49,6 +49,7 @@
             android:theme="@style/LockScreenTheme"
             android:turnScreenOn="false"/>
         <service android:name="com.ryanheise.audioservice.AudioService"
+            android:stopWithTask="true"
             android:foregroundServiceType="mediaPlayback"
             android:exported="true" tools:ignore="Instantiatable">
             <intent-filter>

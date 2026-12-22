@@ -10,7 +10,7 @@
 
 ## Switching channels
 
-The signed-in account photo under Settings → Account opens a native channel list. Selecting a channel follows YouTube's activation URL in the background, verifies the chosen identity, and saves its account index and delegated channel ID. Existing cookie-only sessions are read with the default account index. YouFork Music refreshes its account data, Home, Explore and remote library after the switch.
+The signed-in account photo and the Switch account button above Sign out under Settings → Account open the same native channel list. Selecting a channel follows YouTube's activation URL in the background, verifies the chosen identity, and saves its account index and delegated channel ID. Existing cookie-only sessions are read with the default account index. YouFork Music refreshes its account data, Home, Explore and remote library after the switch.
 
 ## Authenticated requests (`lib/innertube/auth.dart`)
 

@@ -93,6 +93,7 @@ class SongItem extends YTItem {
     this.duration,
     this.thumbnails = const [],
     this.isVideo = false,
+    this.isOfficialMusicVideo = false,
     this.explicit = false,
     this.subtitle = '',
     this.setVideoId,
@@ -112,6 +113,9 @@ class SongItem extends YTItem {
 
   /// True for music videos (OMV/UGC) as opposed to audio-track songs (ATV).
   final bool isVideo;
+
+  /// YouTube Music classifies this result as an official music video (OMV).
+  final bool isOfficialMusicVideo;
   final bool explicit;
   @override
   final String subtitle;
@@ -139,6 +143,7 @@ class SongItem extends YTItem {
     duration: duration,
     thumbnails: thumbnails ?? this.thumbnails,
     isVideo: isVideo,
+    isOfficialMusicVideo: isOfficialMusicVideo,
     explicit: explicit,
     subtitle: subtitle,
     setVideoId: setVideoId,

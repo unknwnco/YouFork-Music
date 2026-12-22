@@ -69,7 +69,7 @@ These are only added when the stored cookie contains `SAPISID` or `__Secure-3PAP
 | `playlist(id)` | `browse` | `browseId: VL<playlistId>` | no |
 | `lyrics(ep)` / `related(ep)` | `browse` | `browseId: MPLY…` / `MPTR…` (taken from the `next` response tabs) | no |
 | `sectionsContinuation`, `playlistContinuation` | `browse` | `continuation` | no |
-| `search(q, filter)` | `search` | `query`, `params` (filter blob from `SearchFilter`). A Videos search also finds a song's music video, for video mode and for playing an unavailable song's audio | no |
+| `search(q, filter)` | `search` | `query`, `params` (filter blob from `SearchFilter`). Video lookup uses the Videos filter and tries one focused official-video query when the first results lack a verified match | no |
 | `searchContinuation` | `search` | `continuation` | no |
 | `searchSuggestions(input)` | `music/get_search_suggestions` | `input` | no |
 | `next(ep)` | `next` | `videoId`, `playlistId`, `params`, `index`, `isAudioOnly: true`, `enablePersistentPlaylistPanel: true`, `tunerSettingValue: AUTOMIX_SETTING_NORMAL` | no |
@@ -153,6 +153,8 @@ These are internal APIs between Flutter and `android/app/src/main/kotlin/com/you
 | Channel | Methods (arguments → result) | Kotlin |
 |---|---|---|
 | `youpipe/stream_extractor` | `getAudioStreams({videoId, hl, gl})` → `{videoId, durationSeconds, streams: [{url, itag, mimeType, codec, bitrate, contentLength}]}`; `getVideoStream({videoId, hl, gl})` → `{url, height, mimeType, userAgent, durationSeconds}`; `getVideoManifest({videoId, hl, gl, maxHeight, onlyBest})` → `{mpd, height, userAgent, durationSeconds}`. Error codes are listed in [streaming.md](streaming.md). On YouTube's bot check, each extraction is retried once over the other address family (IPv4/IPv6), and `BOT_CHECK` means both were refused. | `StreamExtractorChannel.kt` |
+
+The expanded player may call the video extraction channel for the current track before Video is selected. Playback shares that in-flight request or its fresh result.
 | `youpipe/playback_proxy` | `url({url, mimeType?, contentLength?})` → `http://127.0.0.1:<port>/s/<token>`, which serves that googlevideo URL to the phone's player (songs, the muxed video stream, and each stream of a relayed HD manifest) | `PlaybackProxy.kt` |
 | `youpipe/downloader` | `download({id, url, path})` → int; `cancel({id})` | `DownloadChannel.kt` |
 | `youpipe/downloader/progress` (events) | `{id, downloaded, total}` | `DownloadChannel.kt` |

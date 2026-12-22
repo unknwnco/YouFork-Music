@@ -17,7 +17,9 @@ const _tabs = ['Up next', 'Lyrics', 'Related'];
 
 /// The UP NEXT | LYRICS | RELATED strip at the bottom of the full player.
 class QueueTabsBar extends StatefulWidget {
-  const QueueTabsBar({super.key});
+  const QueueTabsBar({super.key, this.compact = false});
+
+  final bool compact;
 
   @override
   State<QueueTabsBar> createState() => _QueueTabsBarState();
@@ -40,11 +42,17 @@ class _QueueTabsBarState extends State<QueueTabsBar> {
                 child: InkWell(
                   onTap: () => showQueueSheet(context, initialTab: i),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: EdgeInsets.symmetric(vertical: widget.compact ? 10 : 14),
                     child: Text(
                       context.ym(label).toUpperCase(),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.w600, letterSpacing: 0.6, fontSize: 13),
+                      maxLines: widget.compact ? 1 : null,
+                      overflow: widget.compact ? TextOverflow.ellipsis : null,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.6,
+                        fontSize: widget.compact ? 11 : 13,
+                      ),
                     ),
                   ),
                 ),
@@ -65,7 +73,7 @@ class _QueueTabsBarState extends State<QueueTabsBar> {
             },
             child: SizedBox(
               width: 144,
-              height: 25,
+              height: widget.compact ? 18 : 25,
               child: Center(
                 child: Container(
                   width: 38,
@@ -85,13 +93,15 @@ class _QueueTabsBarState extends State<QueueTabsBar> {
 }
 
 Future<void> showQueueSheet(BuildContext context, {int initialTab = 0}) {
+  final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
+    useSafeArea: landscape,
     builder: (context) => SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.88,
+      height: MediaQuery.sizeOf(context).height * (landscape ? 0.94 : 0.88),
       child: DefaultTabController(
         length: _tabs.length,
         initialIndex: initialTab,

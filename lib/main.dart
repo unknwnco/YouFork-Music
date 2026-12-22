@@ -42,6 +42,7 @@ Future<void> main() async {
       androidNotificationChannelName: 'Playback',
       androidNotificationIcon: 'drawable/youfork_music_mark',
       androidStopForegroundOnPause: false,
+      androidResumeOnClick: false,
       androidBrowsableRootExtras: {
         AndroidContentStyle.supportedKey: true,
         AndroidContentStyle.browsableHintKey: AndroidContentStyle.listItemHintValue,
@@ -86,7 +87,7 @@ class _YouPipeAppState extends ConsumerState<YouPipeApp> with WidgetsBindingObse
     WidgetsBinding.instance.addObserver(this);
     ref.read(downloadManagerProvider).resumePending();
     _syncLockScreenPermission();
-    Future.microtask(_checkVersion);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkVersion());
   }
 
   @override

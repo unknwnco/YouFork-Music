@@ -325,6 +325,17 @@ class _AccountTile extends ConsumerWidget {
           title: Text(account?.name ?? 'Signed in'),
           subtitle: Text(account?.email ?? account?.handle ?? 'YouTube Music account'),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFCC0029), foregroundColor: Colors.white),
+              onPressed: () => showAccountSwitchSheet(context, account),
+              child: Text(context.ym('Switch account')),
+            ),
+          ),
+        ),
         ListTile(
           leading: const Icon(Icons.logout, color: YtmColors.textPrimary),
           title: Text(context.ym('Sign out')),

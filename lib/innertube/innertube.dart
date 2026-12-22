@@ -140,8 +140,25 @@ class InnerTube {
   /// song ↔ video counterpart, so this is a search (docs/innertube.md).
   Future<String?> musicVideoFor(SongItem song) async {
     if (song.isVideo) return song.videoId;
-    final page = await search('${song.title} ${song.artists.firstOrNull?.name ?? ''}', filter: SearchFilter.videos);
-    return pickMusicVideo(song, [...page.items.whereType<SongItem>()])?.videoId;
+    final artist = song.artists.firstOrNull?.name;
+    if (artist == null || artist.isEmpty) return null;
+    final query = '${song.title} $artist';
+    final candidates = _videoCandidates(await search(query, filter: SearchFilter.videos)).toList();
+    final official = pickMusicVideo(song, candidates, officialOnly: true);
+    if (official != null) return official.videoId;
+
+    try {
+      final focused = await search('$query official music video', filter: SearchFilter.videos);
+      candidates.addAll(_videoCandidates(focused));
+    } on InnerTubeException {
+      // The first search may already have a usable lyric video.
+    }
+    return pickMusicVideo(song, candidates)?.videoId;
+  }
+
+  Iterable<SongItem> _videoCandidates(SearchPage page) sync* {
+    if (page.topResult case final SongItem top) yield top;
+    yield* page.items.whereType<SongItem>();
   }
 
   Future<SearchPage> searchContinuation(String token) async =>

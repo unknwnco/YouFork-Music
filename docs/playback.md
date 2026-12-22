@@ -111,12 +111,14 @@ YouFork Music adds an opt-in floating bubble in Settings → Playback. Enable An
   - Switching outputs pauses the old one and continues on the new one from the same position, keeping it playing if it was. The one exception: when casting ends, the phone is left paused, as YTM does.
 - **Video mode** (the full player's Song/Video toggle, `handler.setVideoMode`, `videoModeProvider`):
   - `VideoOutput` (`lib/player/video_output.dart`) plays the song's music video (see innertube.md, "Music videos") with `video_player` (ExoPlayer).
+  - While the full player shows a ready song, it pre-resolves the current video's stream metadata. Tapping Video initializes a paused ExoPlayer while the song continues. The handoff seeks to the song's position at that moment and preserves Play/Pause. Tapping Song during preparation cancels it. Changing tracks, starting Cast or stopping playback also cancels it.
+  - Returning to Song can seek the still-ready phone player when it holds the same song. If Video mode advanced to another track or the audio player needs reloading, it uses the normal audio load path.
   - **Quality** (setting `videoQuality`): `auto` plays a local DASH manifest of the 360p–1080p video-only streams (it starts low and steps up) plus the audio, and ExoPlayer picks the height by bandwidth. `high` keeps only the tallest one up to 1080p. `dataSaver` plays the muxed 360p stream. When there's no HD (`NO_HD`, or the manifest fails to initialize) it falls back to 360p. See streaming.md.
   - Options: `allowBackgroundPlayback: true` (the video keeps playing as sound in the background, so the notification and lock screen player carry on) and `mixWithOthers: true` (no audio-focus fight with just_audio).
   - **Next / auto-advance** stay in video mode.
   - **Lost stream (added 2026-10-03):** when the video player fails (no signal, an expired URL), the handler recovers it like the phone's player. It uses the same `_recover` retries and delays, shows buffering meanwhile, and resumes from the last position. Pause cancels the retries.
     - Before this, the session went to the error state, and Reload restarted the video from 0:00, because a failed player reports position 0. Failed remote updates no longer overwrite the position, so casting keeps it too.
-    - Extraction errors in `VideoOutput._open` (other than `NO_HD`) no longer fall back to 360p, since 360p would fail the same way. They reach the handler, which retries.
+      - During active video playback, extraction errors other than `NO_HD` reach the handler's recovery path. If the initial switch fails during preparation, the song continues and the app shows the video notice.
     - **Tested 2026-10-03:** with Wi-Fi off, the video failed after about 50 s at 50:25 and kept retrying. Once Wi-Fi was back, it resumed in HD at 50:25.
   - **A song without a video** falls back to the song (`PlayerNotice.noVideo`, toast "No video for this song").
   - **A music video that can't be played** (unavailable, age- or region-restricted) also falls back to the song (`PlayerNotice.videoUnavailable`, toast "Video isn't available. Playing the song").

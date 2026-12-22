@@ -83,6 +83,7 @@ class _VideoFullscreenState extends ConsumerState<_VideoFullscreen> {
     final playing = state?.playing ?? false;
     final failed = state?.processingState == AudioProcessingState.error;
     final theme = Theme.of(context);
+    final transportStyle = IconButton.styleFrom(backgroundColor: const Color(0x66000000));
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -107,8 +108,15 @@ class _VideoFullscreenState extends ConsumerState<_VideoFullscreen> {
                 duration: const Duration(milliseconds: 200),
                 child: Listener(
                   onPointerDown: (_) => _scheduleHide(),
-                  child: ColoredBox(
-                    color: const Color(0x80000000),
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xBF000000), Colors.transparent, Colors.transparent, Color(0xD9000000)],
+                        stops: [0, 0.30, 0.62, 1],
+                      ),
+                    ),
                     child: SafeArea(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(8, 4, 16, 8),
@@ -147,12 +155,14 @@ class _VideoFullscreenState extends ConsumerState<_VideoFullscreen> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 IconButton(
+                                  style: transportStyle,
                                   iconSize: 40,
                                   icon: const Icon(Icons.skip_previous),
                                   onPressed: handler.skipToPrevious,
                                 ),
                                 const SizedBox(width: 40),
                                 IconButton(
+                                  style: transportStyle,
                                   iconSize: 56,
                                   icon: Icon(
                                     failed
@@ -165,6 +175,7 @@ class _VideoFullscreenState extends ConsumerState<_VideoFullscreen> {
                                 ),
                                 const SizedBox(width: 40),
                                 IconButton(
+                                  style: transportStyle,
                                   iconSize: 40,
                                   icon: const Icon(Icons.skip_next),
                                   onPressed: handler.skipToNext,

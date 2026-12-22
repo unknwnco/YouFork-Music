@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -134,19 +136,16 @@ class CardCarousel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final widths = [
+      for (final item in items)
+        item is SongItem && item.isVideo ? YtmSizes.carouselCard * 16 / 9 : YtmSizes.carouselCard,
+    ];
     return SizedBox(
       height: YtmSizes.carouselCard + 96,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: YtmSizes.pagePadding),
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, i) {
-          final item = items[i];
-          final video = item is SongItem && item.isVideo;
-          // Video cards are 16:9 and as tall as the square ones.
-          return TwoRowCard(item: item, width: video ? YtmSizes.carouselCard * 16 / 9 : YtmSizes.carouselCard);
-        },
+      child: _HorizontalShelf(
+        widths: widths,
+        spacing: 12,
+        itemBuilder: (context, i) => TwoRowCard(item: items[i], width: widths[i]),
       ),
     );
   }
@@ -162,16 +161,15 @@ class QuickPicksGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final columns = (items.length / rows).ceil();
-    final width = MediaQuery.sizeOf(context).width * 0.88;
     return SizedBox(
       height: rows * 64.0,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        physics: const PageScrollPhysics(),
-        itemCount: columns,
-        itemBuilder: (context, c) => SizedBox(
-          width: width,
-          child: Column(
+      child: LayoutBuilder(
+        builder: (context, bounds) => _HorizontalShelf(
+          widths: List.filled(columns, bounds.maxWidth * 0.88),
+          // Every song row already has its own leading page padding.
+          inset: 0,
+          spacing: 0,
+          itemBuilder: (context, c) => Column(
             children: [
               for (final item in items.skip(c * rows).take(rows))
                 SizedBox(height: 64, child: ResponsiveListTile(item: item)),
@@ -195,11 +193,9 @@ class MoodGrid extends StatelessWidget {
     final columns = (moods.length / rows).ceil();
     return SizedBox(
       height: rows * 56.0,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: YtmSizes.pagePadding),
-        itemCount: columns,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+      child: _HorizontalShelf(
+        widths: List.filled(columns, tileWidth),
+        spacing: 8,
         itemBuilder: (context, c) => Column(
           children: [
             for (final m in moods.skip(c * rows).take(rows))
@@ -211,5 +207,94 @@ class MoodGrid extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Aligns each card or column with the shelf's leading inset after a swipe.
+class _HorizontalShelf extends StatefulWidget {
+  const _HorizontalShelf({
+    required this.widths,
+    required this.spacing,
+    required this.itemBuilder,
+    this.inset = YtmSizes.pagePadding,
+  });
+
+  final List<double> widths;
+  final double spacing;
+  final IndexedWidgetBuilder itemBuilder;
+  final double inset;
+
+  @override
+  State<_HorizontalShelf> createState() => _HorizontalShelfState();
+}
+
+class _HorizontalShelfState extends State<_HorizontalShelf> {
+  // Flutter retains the physics instance while a shelf is resized or its items change.
+  final _offsets = <double>[];
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final widths = widget.widths;
+      final spacing = widget.spacing;
+      final inset = widget.inset;
+      _offsets.clear();
+      var contentWidth = 0.0;
+      for (final width in widths) {
+        _offsets.add(contentWidth);
+        contentWidth += width + spacing;
+      }
+
+      final naturalEnd = contentWidth - spacing + 2 * inset - bounds.maxWidth;
+      // Add just enough end padding to avoid stopping between two cards when the last items come into view.
+      final alignedEnd = _offsets.where((offset) => offset >= naturalEnd).firstOrNull ?? naturalEnd;
+      final extraPadding = naturalEnd > 0 ? alignedEnd - naturalEnd : 0.0;
+      return ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsetsDirectional.only(start: inset, end: inset + extraPadding),
+        physics: _ShelfScrollPhysics(_offsets),
+        itemCount: widths.length,
+        itemExtentBuilder: (i, _) => widths[i] + (i == widths.length - 1 ? 0 : spacing),
+        itemBuilder: (context, i) => Padding(
+          padding: EdgeInsetsDirectional.only(end: i == widths.length - 1 ? 0 : spacing),
+          child: widget.itemBuilder(context, i),
+        ),
+      );
+    },
+  );
+}
+
+class _ShelfScrollPhysics extends ScrollPhysics {
+  const _ShelfScrollPhysics(this.offsets, {super.parent});
+
+  final List<double> offsets;
+
+  @override
+  _ShelfScrollPhysics applyTo(ScrollPhysics? ancestor) => _ShelfScrollPhysics(offsets, parent: buildParent(ancestor));
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    if (position.outOfRange ||
+        (velocity <= 0 && position.pixels <= position.minScrollExtent) ||
+        (velocity >= 0 && position.pixels >= position.maxScrollExtent)) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+
+    final tolerance = toleranceFor(position);
+    final pixels = position.pixels;
+    final next = math.min(
+      offsets.where((offset) => offset > pixels + tolerance.distance).firstOrNull ?? position.maxScrollExtent,
+      position.maxScrollExtent,
+    );
+    final previous =
+        offsets.where((offset) => offset < pixels - tolerance.distance).lastOrNull ?? position.minScrollExtent;
+    final closest = offsets.where((offset) => (offset - pixels).abs() <= tolerance.distance).firstOrNull;
+    final target = velocity > tolerance.velocity
+        ? next
+        : velocity < -tolerance.velocity
+        ? previous
+        : closest ?? (pixels - previous <= next - pixels ? previous : next);
+    if ((target - pixels).abs() <= tolerance.distance) return null;
+    return ScrollSpringSimulation(spring, pixels, target, velocity, tolerance: tolerance);
   }
 }

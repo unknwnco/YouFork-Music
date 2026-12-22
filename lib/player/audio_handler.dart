@@ -166,6 +166,8 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
 
   /// Video mode (the full player's Song/Video toggle). Casting turns it off.
   final videoMode = ValueNotifier(false);
+  final videoPreparing = ValueNotifier(false);
+  int _videoSelection = 0;
 
   /// Toasts for the app to show.
   final notices = StreamController<PlayerNotice>.broadcast();
@@ -196,6 +198,7 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
 
   /// Set by the app: the player behind video mode.
   set video(VideoOutput? video) {
+    if (!identical(_video, video)) _cancelVideoPreparation();
     unawaited(_videoPlayer?.cancel());
     _video = video;
     _videoPlayer = video?.player.listen(_onRemotePlayer);
@@ -203,12 +206,52 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
 
   /// Turns video mode on or off; the song continues from the same position.
   void setVideoMode(bool on) {
-    if (videoMode.value == on) return;
-    if (on && (casting || _video == null || videoUnavailable.value.contains(queueState.value.current?.videoId))) {
+    if (!on) {
+      _cancelVideoPreparation();
+      if (!videoMode.value) return;
+      videoMode.value = false;
+      _syncOutput();
       return;
     }
-    videoMode.value = on;
-    _syncOutput();
+    final output = _video;
+    final song = queueState.value.current;
+    if (output == null || song == null || casting || videoMode.value || videoPreparing.value) return;
+    if (videoUnavailable.value.contains(song.videoId)) return;
+    unawaited(_prepareVideo(output, song));
+  }
+
+  Future<void> _prepareVideo(VideoOutput output, SongItem song) async {
+    final selection = ++_videoSelection;
+    final quality = output.quality();
+    bool isCurrent() => selection == _videoSelection;
+    videoPreparing.value = true;
+    final PreparedVideo? prepared;
+    try {
+      prepared = await output.prepare(_nowPlaying(song), isCurrent: isCurrent);
+    } catch (e) {
+      if (isCurrent()) {
+        videoPreparing.value = false;
+        errorLog.add('video', e, detail: _describe(song.videoId));
+        if (PlayableSource.isUnavailable(e)) {
+          videoUnavailable.value = {...videoUnavailable.value, song.videoId};
+        }
+        notices.add(e is NoVideoException ? PlayerNotice.noVideo : PlayerNotice.videoUnavailable);
+      }
+      return;
+    }
+    if (isCurrent()) videoPreparing.value = false;
+    if (prepared == null) return;
+    if (!isCurrent() || quality != output.quality()) {
+      await prepared.dispose();
+      return;
+    }
+    videoMode.value = true;
+    _syncOutput(preparedVideo: prepared);
+  }
+
+  void _cancelVideoPreparation() {
+    _videoSelection++;
+    videoPreparing.value = false;
   }
 
   bool get casting => _cast?.status.value.connected ?? false;
@@ -351,6 +394,7 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
     // Most publishes only move the index. The whole queue crosses the platform channel to the media
     // session, and radio queues only grow, so send it only when the songs changed.
     final songsChanged = !identical(state.songs, queueState.value.songs);
+    if (state.current?.videoId != queueState.value.current?.videoId) _cancelVideoPreparation();
     queueState.value = state;
     if (songsChanged) queue.add(state.songs.map(toMediaItem).toList());
   }
@@ -459,9 +503,12 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
     bool forceRefresh = false,
     bool autoplay = true,
     bool retry = false,
+    PreparedVideo? preparedVideo,
+    bool reusePhoneSource = false,
   }) async {
     final s = queueState.value;
     if (index < 0 || index >= s.songs.length) return;
+    if (videoPreparing.value) _cancelVideoPreparation();
     final gen = ++_loadGeneration;
     if (!retry) {
       _retryTimer?.cancel();
@@ -499,7 +546,7 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
     unawaited(_maybeExtend());
 
     try {
-      final local = await localFile?.call(song.videoId);
+      final local = preparedVideo == null ? await localFile?.call(song.videoId) : null;
       if (gen != _loadGeneration) return;
       _loadSegments(_source.fallbackFor(song.videoId) ?? song.videoId);
       if (_remoteActive) {
@@ -509,12 +556,11 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
         final output = _output!;
         final String? url;
         try {
-          url = await output.load(
-            item: _nowPlaying(song),
-            localPath: local,
-            position: position ?? Duration.zero,
-            autoplay: autoplay,
-          );
+          final item = _nowPlaying(song);
+          final start = position ?? Duration.zero;
+          url = output is VideoOutput
+              ? await output.load(item: item, position: start, autoplay: autoplay, prepared: preparedVideo)
+              : await output.load(item: item, localPath: local, position: start, autoplay: autoplay);
         } catch (e) {
           final unavailable = PlayableSource.isUnavailable(e);
           if ((e is! NoVideoException && !unavailable) || !identical(output, _video)) rethrow;
@@ -536,13 +582,26 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
         _recovering = false;
         // Video mode skips by the video's own segments.
         final videoId = _video?.currentVideoId;
-        if (identical(output, _video) && videoId != null) _loadSegments(videoId);
+        if (output is VideoOutput && videoId != null) {
+          _loadSegments(videoId);
+          output.publishState();
+        }
         return;
       }
       // The song is already preloaded behind the current one: move on to it without reloading.
       if (position == null && !forceRefresh && _isPreloaded(song.videoId)) {
         await _player.seekToNext();
         if (autoplay) unawaited(_player.play());
+        return;
+      }
+      if (reusePhoneSource && _playerSongId == song.videoId && _player.processingState == ProcessingState.ready) {
+        await _player.seek(position ?? Duration.zero);
+        if (gen != _loadGeneration) return;
+        _recovering = false;
+        final duration = _player.duration;
+        if (duration != null) mediaItem.add(_nowPlaying(song).copyWith(duration: duration));
+        if (autoplay) unawaited(_player.play());
+        _broadcastState(null);
         return;
       }
       final AudioSource source;
@@ -975,9 +1034,12 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
     playbackState.add(
       playbackState.value.copyWith(
         controls: [
-          MediaControl.skipToPrevious,
-          if (playing) MediaControl.pause else MediaControl.play,
-          MediaControl.skipToNext,
+          MediaControl.skipToPrevious.copyWith(androidIcon: 'drawable/media_control_skip_previous'),
+          if (playing)
+            MediaControl.pause.copyWith(androidIcon: 'drawable/media_control_pause')
+          else
+            MediaControl.play.copyWith(androidIcon: 'drawable/media_control_play_arrow'),
+          MediaControl.skipToNext.copyWith(androidIcon: 'drawable/media_control_skip_next'),
         ],
         systemActions: const {MediaAction.seek, MediaAction.seekForward, MediaAction.seekBackward},
         androidCompactActionIndices: const [0, 1, 2],
@@ -1017,15 +1079,21 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
     } else if (androidPlaybackInfo.valueOrNull is! LocalAndroidPlaybackInfo) {
       androidPlaybackInfo.add(LocalAndroidPlaybackInfo());
     }
-    if (status.connected) videoMode.value = false;
+    if (status.connected) {
+      _cancelVideoPreparation();
+      videoMode.value = false;
+    }
     _syncOutput();
   }
 
   /// Moves playback to the output that should be active now: the Cast device while casting, else
   /// the video player in video mode, else the phone. The song carries on from the same position.
-  void _syncOutput() {
+  void _syncOutput({PreparedVideo? preparedVideo}) {
     final target = casting ? _cast : (videoMode.value ? _video : null);
-    if (identical(target, _output)) return;
+    if (identical(target, _output)) {
+      unawaited(preparedVideo?.dispose());
+      return;
+    }
     final previous = _output;
     final position = this.position;
     final wasPlaying = _isPlaying;
@@ -1041,7 +1109,19 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
     // When casting ends, stay paused on the phone (as YouTube Music does); other switches keep playing.
     final autoplay = wasPlaying && !(identical(previous, _cast) && target == null);
     final s = queueState.value;
-    if (s.current != null) unawaited(_loadIndex(s.index, position: position, autoplay: autoplay));
+    if (s.current != null) {
+      unawaited(
+        _loadIndex(
+          s.index,
+          position: position,
+          autoplay: autoplay,
+          preparedVideo: preparedVideo,
+          reusePhoneSource: target == null && previous is VideoOutput,
+        ),
+      );
+    } else {
+      unawaited(preparedVideo?.dispose());
+    }
     _broadcastState(null);
   }
 
@@ -1256,12 +1336,20 @@ class YouPipeAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
+    _cancelVideoPreparation();
     _retryTimer?.cancel();
     _preloadRetry?.cancel();
     _recovering = false;
     _switching = false;
-    if (_remoteActive) await _output?.pause();
-    await _player.stop();
-    await super.stop();
+    try {
+      if (_remoteActive) await _output?.pause();
+    } finally {
+      try {
+        await _player.stop();
+      } finally {
+        playbackState.add(playbackState.value.copyWith(playing: false, controls: const []));
+        await super.stop();
+      }
+    }
   }
 }

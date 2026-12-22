@@ -71,6 +71,15 @@ object LockScreenLauncher {
         if (controller == null) connect(app)
     }
 
+    fun unregister() {
+        context?.unregisterReceiver(screenOff)
+        context = null
+        controller = null
+        val connection = browser
+        browser = null
+        connection?.disconnect()
+    }
+
     /** Follows the playing state through audio_service's media session. */
     private fun connect(app: Context) {
         browser?.disconnect()
@@ -81,6 +90,7 @@ object LockScreenLauncher {
                 ComponentName(app, AudioService::class.java),
                 object : MediaBrowserCompat.ConnectionCallback() {
                     override fun onConnected() {
+                        if (browser !== b) return
                         controller = MediaControllerCompat(app, b.sessionToken)
                     }
 

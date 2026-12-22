@@ -2,7 +2,7 @@
 
 The YouFork Music build uses package `com.unknwnco.youforkmusic` and the supplied play badge in the header, launcher, splash, media notification and playback bubble. The following describes the upstream branding.
 
-In YouFork Music, the top-bar avatar opens Settings. Tap the signed-in account photo under Settings → Account to open the native channel picker. Swiping up on the handle below the full player's tabs opens Up next.
+In YouFork Music, the top-bar avatar opens Settings. Tap the signed-in account photo or the red Switch account button under Settings → Account to open the native channel picker. Swiping up on the handle below the full player's tabs opens Up next.
 
 ## Product rule: look exactly like YouTube Music, but with YouPipe branding
 
@@ -31,6 +31,8 @@ In YouFork Music, the top-bar avatar opens Settings. Tap the signed-in account p
 ## Navigation (`lib/ui/router.dart`, `lib/ui/navigation.dart`)
 
 - **Bottom-nav branches:** go_router `StatefulShellRoute.indexedStack` with branches `/home`, `/explore` and `/library`.
+- **Home feed:** after laying out a page, Home requests the next page if it is already near the bottom of the vertical feed. Vertical scrolling uses the same threshold. Horizontal shelves do not trigger feed pagination.
+- **Horizontal shelves:** carousels and grids settle at the leading edge of a complete card or column, including at the end of the shelf. Quick picks use the shelf’s actual viewport width to size their columns.
 - **Detail routes** (search, album/:id, artist/:id, playlist/:id, local/:id, list/:kind, browse) are registered **under every branch**. Pages are pushed inside the current tab, so the bottom nav and mini player stay visible, as in YTM.
 - Always navigate through the helpers in `navigation.dart`:
   - `openItem`, `openAlbum`, `openArtist`, `openPlaylist`, `openBrowse`, `openSearch`… compute the branch prefix and collapse the player first.
@@ -64,6 +66,7 @@ In YouFork Music, the top-bar avatar opens Settings. Tap the signed-in account p
 | `LoadingView`, `ErrorView`, `EmptyView`, `songCount()` | Standard states and pluralisation |
 
 - **Full player** (`features/player/`): artwork-tinted gradient, Song/Video toggle (Video plays the music video in place of the artwork; it's dimmed when the song has no video, its video can't be played, or while casting; see playback.md), left-aligned Like/Save/Share/Album pills, seek bar and controls. The **UP NEXT / LYRICS / RELATED** sheet supports drag-to-reorder and swipe-to-remove in Up next.
+  - On wide landscape screens, the cover or video fits inside the left column and metadata, progress, transport and queue tabs use the right column. In shorter layouts, the action pills are available from the player menu and the controls can scroll when text needs more room. The landscape queue sheet respects the screen cutout.
 - **Reload button:** in the error state, the play button in the full player, the mini player and the full-screen video shows a refresh icon, and pressing it reloads the song. The mini player's subtitle shows the error message ("This song isn't available", or "Can't play this song").
 - **Hidden Error log page** (`features/settings/error_log_screen.dart`): tap the version tile in Settings → About three times within 1.5 s. The tile uses a plain `GestureDetector`, with no ripple and no hint. The page lists this session's errors newest first (time · source · song); tapping one shows its detail and stack, with Report and Copy buttons. The toolbar has Report on GitHub, Copy all and Clear.
   - **Report on GitHub** (`githubIssueUrl` in `error_log.dart`, unit-tested) opens GitHub's "new issue" page in the browser. It's prefilled with the app version, the device (`AppInfo.device`) and the errors, newest first. Entries are dropped to keep the link under about 6,000 characters, and the body says how many were left out. The user signs in and submits on GitHub, so the app holds no token.

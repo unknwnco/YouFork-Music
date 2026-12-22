@@ -4,7 +4,8 @@ The release workflow compiles YouFork Music with the GitHub repository that runs
 `YOUFORK_MUSIC_REPO=owner/repository`. It checks that repository’s public GitHub Releases,
 independently of upstream. Local builds default to `unknwn-co/YouFork-Music`. Set `YOUFORK_MUSIC_REPO` to an empty value to disable remote checks for a local build.
 
-- The first check runs at startup. After 15 minutes, returning to an idle app can check again.
+- The first check shows “Checking version…” once per cold launch, with the same updater layout as YouFork.
+  After 15 minutes, returning to an idle app can check again in the background.
 - The latest stable release with a compatible, verifiable APK is required when its version exceeds
   the installed version. A full-screen prompt offers download and install, with no skip action.
 - If GitHub cannot be reached before any newer version has been confirmed, the app can open.

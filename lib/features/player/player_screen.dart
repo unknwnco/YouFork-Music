@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import '../../ui/language.dart';
 
@@ -40,11 +41,7 @@ class PlayerScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final size = MediaQuery.sizeOf(context);
-    final artSize = (size.width - 48).clamp(200.0, size.height * 0.42);
-    final liked = ref.watch(isLikedProvider(song.videoId)).value ?? false;
-
+    final video = ref.watch(videoModeProvider);
     return ArtworkTint(
       url: song.thumbnails.best(120),
       builder: (context, tint) => DecoratedBox(
@@ -56,120 +53,263 @@ class PlayerScreen extends ConsumerWidget {
           ),
         ),
         child: SafeArea(
-          child: Column(
-            children: [
-              // Top bar: collapse, Song/Video toggle, Cast, menu.
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(
-                  children: [
-                    IconButton(icon: const Icon(Icons.keyboard_arrow_down, size: 30), onPressed: onCollapse),
-                    // Balances the Cast button so the toggle stays centred.
-                    if (ref.watch(castStatusProvider).state != CastState.none) const SizedBox(width: 48),
-                    const Spacer(),
-                    _SongVideoToggle(song: song),
-                    const Spacer(),
-                    const CastButton(),
-                    IconButton(
-                      icon: const Icon(Icons.more_vert),
-                      onPressed: () => showItemMenu(context, ref, song, inPlayer: true),
-                    ),
-                  ],
-                ),
-              ),
-              const CastingLabel(),
-              const Spacer(),
-              if (ref.watch(videoModeProvider))
-                _VideoView(song: song, width: size.width - 32)
-              else
-                Hero(
-                  tag: 'player-art',
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 30, offset: Offset(0, 10))],
-                    ),
-                    child: YtImage(thumbnails: song.thumbnails, size: artSize, radius: 8),
-                  ),
-                ),
-              const Spacer(),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  children: [
-                    Row(
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final landscape = bounds.maxWidth >= 540 && bounds.maxWidth > bounds.maxHeight;
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                song.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleLarge,
-                              ),
-                              const SizedBox(height: 2),
-                              GestureDetector(
-                                onTap: () {
-                                  final artist = song.artists.where((a) => a.id != null).firstOrNull;
-                                  if (artist != null) openArtist(context, ref, artist.id!);
-                                },
-                                child: Text(
-                                  song.artistNames,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyLarge?.copyWith(color: YtmColors.textSecondary),
-                                ),
-                              ),
-                            ],
-                          ),
+                        IconButton(
+                          icon: const Icon(Icons.keyboard_arrow_down, size: 30),
+                          tooltip: context.ym('Collapse player'),
+                          onPressed: onCollapse,
+                        ),
+                        // Balances the Cast button so the toggle stays centred.
+                        if (ref.watch(castStatusProvider).state != CastState.none) const SizedBox(width: 48),
+                        const Spacer(),
+                        _SongVideoToggle(song: song),
+                        const Spacer(),
+                        const CastButton(),
+                        IconButton(
+                          icon: const Icon(Icons.more_vert),
+                          tooltip: context.ym('More options'),
+                          onPressed: () => showItemMenu(context, ref, song, inPlayer: true),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    // Action pills sit on the left edge, like YouTube Music.
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _Pill(
-                              icon: liked ? Icons.thumb_up : Icons.thumb_up_outlined,
-                              label: liked ? 'Liked' : 'Like',
-                              onTap: () => ref.read(accountActionsProvider).setLiked(song, !liked),
+                  ),
+                  const CastingLabel(),
+                  Expanded(
+                    child: landscape
+                        ? _LandscapePlayer(song: song, video: video)
+                        : _PortraitPlayer(song: song, video: video),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PortraitPlayer extends StatelessWidget {
+  const _PortraitPlayer({required this.song, required this.video});
+
+  final SongItem song;
+  final bool video;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      // Keep the original vertical spacing when the content fits. On a short screen or with
+      // large text, let the whole panel scroll instead of pushing its controls off-screen.
+      final naturalHeight = video
+          ? (bounds.maxWidth - 32) * 9 / 16
+          : math.min(bounds.maxWidth - 48, MediaQuery.sizeOf(context).height * 0.42);
+      return CustomScrollView(
+        primary: false,
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Column(
+              children: [
+                const Spacer(),
+                SizedBox(
+                  height: math.max(0, math.min(naturalHeight, bounds.maxHeight * 0.58)),
+                  child: _PlayerArtwork(song: song, video: video),
+                ),
+                const Spacer(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    children: [
+                      _TrackHeading(song: song),
+                      const SizedBox(height: 16),
+                      _TrackActions(song: song),
+                      const SizedBox(height: 12),
+                      SeekBar(song: song),
+                      const _Controls(),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const QueueTabsBar(),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+class _LandscapePlayer extends StatelessWidget {
+  const _LandscapePlayer({required this.song, required this.video});
+
+  final SongItem song;
+  final bool video;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 1120),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+        child: Row(
+          children: [
+            Expanded(
+              flex: video ? 6 : 5,
+              child: _PlayerArtwork(song: song, video: video),
+            ),
+            const SizedBox(width: 24),
+            Expanded(
+              flex: 5,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, bounds) {
+                        final showActions = bounds.maxHeight >= 216;
+                        return SingleChildScrollView(
+                          primary: false,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: bounds.maxHeight),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _TrackHeading(song: song, roomy: showActions),
+                                if (showActions) ...[const SizedBox(height: 10), _TrackActions(song: song)],
+                                const SizedBox(height: 4),
+                                SeekBar(song: song, compact: true),
+                                const _Controls(compact: true),
+                              ],
                             ),
-                            _Pill(
-                              icon: Icons.playlist_add,
-                              label: context.ym('Save'),
-                              onTap: () => showSaveToPlaylist(context, ref, [song]),
-                            ),
-                            _Pill(
-                              icon: Icons.share_outlined,
-                              label: context.ym('Share'),
-                              onTap: () => SharePlus.instance.share(ShareParams(text: shareUrl(song))),
-                            ),
-                            if (song.album != null)
-                              _Pill(
-                                icon: Icons.album_outlined,
-                                label: context.ym('Album'),
-                                onTap: () => openAlbum(context, ref, song.album!.id),
-                              ),
-                          ],
-                        ),
-                      ),
+                          ),
+                        );
+                      },
                     ),
-                    const SizedBox(height: 12),
-                    SeekBar(song: song),
-                    const _Controls(),
-                  ],
+                  ),
+                  const QueueTabsBar(compact: true),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _PlayerArtwork extends StatelessWidget {
+  const _PlayerArtwork({required this.song, required this.video});
+
+  final SongItem song;
+  final bool video;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final aspectRatio = video ? 16 / 9 : 1.0;
+      final width = math.min(bounds.maxWidth, bounds.maxHeight * aspectRatio);
+      if (width <= 0) return const SizedBox.shrink();
+      return Center(
+        child: video
+            ? _VideoView(song: song, width: width)
+            : Hero(
+                tag: 'player-art',
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 30, offset: Offset(0, 10))],
+                  ),
+                  child: YtImage(thumbnails: song.thumbnails, size: width, radius: 8),
                 ),
               ),
-              const SizedBox(height: 8),
-              const QueueTabsBar(),
-            ],
+      );
+    },
+  );
+}
+
+class _TrackHeading extends ConsumerWidget {
+  const _TrackHeading({required this.song, this.roomy = false});
+
+  final SongItem song;
+  final bool roomy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            song.title,
+            maxLines: roomy ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+            style: roomy ? text.headlineSmall : text.titleLarge,
           ),
+          const SizedBox(height: 2),
+          GestureDetector(
+            onTap: () {
+              final artist = song.artists.where((a) => a.id != null).firstOrNull;
+              if (artist != null) openArtist(context, ref, artist.id!);
+            },
+            child: Text(
+              song.artistNames,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodyLarge?.copyWith(color: YtmColors.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrackActions extends ConsumerWidget {
+  const _TrackActions({required this.song});
+
+  final SongItem song;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final liked = ref.watch(isLikedProvider(song.videoId)).value ?? false;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            _Pill(
+              icon: liked ? Icons.thumb_up : Icons.thumb_up_outlined,
+              label: liked ? 'Liked' : 'Like',
+              onTap: () => ref.read(accountActionsProvider).setLiked(song, !liked),
+            ),
+            _Pill(
+              icon: Icons.playlist_add,
+              label: context.ym('Save'),
+              onTap: () => showSaveToPlaylist(context, ref, [song]),
+            ),
+            _Pill(
+              icon: Icons.share_outlined,
+              label: context.ym('Share'),
+              onTap: () => SharePlus.instance.share(ShareParams(text: shareUrl(song))),
+            ),
+            if (song.album != null)
+              _Pill(
+                icon: Icons.album_outlined,
+                label: context.ym('Album'),
+                onTap: () => openAlbum(context, ref, song.album!.id),
+              ),
+          ],
         ),
       ),
     );
@@ -188,9 +328,15 @@ class _SongVideoToggle extends ConsumerWidget {
     final handler = ref.read(audioHandlerProvider);
     final videoMode = ref.watch(videoModeProvider);
     final casting = ref.watch(castStatusProvider).connected;
-    final hasVideo = ref.watch(musicVideoProvider(song.videoId)).value != null;
+    final videoId = ref.watch(musicVideoProvider(song.videoId)).value;
     final videoUnavailable = ref.watch(videoUnavailableProvider).contains(song.videoId);
-    final canVideo = videoMode || (hasVideo && !casting && !videoUnavailable);
+    final phoneReady = ref.watch(
+      playbackStateProvider.select((state) => state.value?.processingState == AudioProcessingState.ready),
+    );
+    final canVideo = videoMode || (videoId != null && !casting && !videoUnavailable);
+    if (videoId != null && canVideo && !videoMode && phoneReady) {
+      ref.listen(videoWarmupProvider(videoId), (_, _) {});
+    }
 
     Widget seg(String label, {required bool selected, required bool enabled, required VoidCallback onTap}) => InkWell(
       onTap: enabled && !selected ? onTap : null,
@@ -217,12 +363,26 @@ class _SongVideoToggle extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(20)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          seg(context.ym('Song'), selected: !videoMode, enabled: true, onTap: () => handler.setVideoMode(false)),
-          seg(context.ym('Video'), selected: videoMode, enabled: canVideo, onTap: () => handler.setVideoMode(true)),
-        ],
+      child: ValueListenableBuilder<bool>(
+        valueListenable: handler.videoPreparing,
+        builder: (context, preparing, _) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            seg(
+              context.ym('Song'),
+              selected: !videoMode && !preparing,
+              enabled: true,
+              onTap: () => handler.setVideoMode(false),
+            ),
+            if (preparing)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 27, vertical: 7),
+                child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else
+              seg(context.ym('Video'), selected: videoMode, enabled: canVideo, onTap: () => handler.setVideoMode(true)),
+          ],
+        ),
       ),
     );
   }
@@ -367,9 +527,10 @@ class _Pill extends StatelessWidget {
 
 /// The player's seek bar with elapsed and total time; also used by the full-screen video.
 class SeekBar extends ConsumerStatefulWidget {
-  const SeekBar({super.key, required this.song});
+  const SeekBar({super.key, required this.song, this.compact = false});
 
   final SongItem song;
+  final bool compact;
 
   @override
   ConsumerState<SeekBar> createState() => _SeekBarState();
@@ -386,36 +547,46 @@ class _SeekBarState extends ConsumerState<SeekBar> {
     final max = total.inMilliseconds.toDouble();
     final value = (_dragValue ?? pos.inMilliseconds.toDouble()).clamp(0.0, max <= 0 ? 1.0 : max);
     final style = Theme.of(context).textTheme.bodySmall;
+    final elapsed = Text(formatDuration(Duration(milliseconds: value.round())), style: style);
+    final duration = Text(formatDuration(total), style: style);
+    final slider = SliderTheme(
+      data: SliderTheme.of(context).copyWith(trackHeight: 3),
+      child: Slider(
+        value: value,
+        max: max <= 0 ? 1 : max,
+        padding: EdgeInsets.zero,
+        onChanged: max <= 0 ? null : (v) => setState(() => _dragValue = v),
+        onChangeEnd: (v) {
+          handler.seek(Duration(milliseconds: v.round()));
+          setState(() => _dragValue = null);
+        },
+      ),
+    );
+    if (widget.compact) {
+      return Row(
+        children: [
+          elapsed,
+          const SizedBox(width: 10),
+          Expanded(child: slider),
+          const SizedBox(width: 10),
+          duration,
+        ],
+      );
+    }
     return Column(
       children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(trackHeight: 3),
-          child: Slider(
-            value: value,
-            max: max <= 0 ? 1 : max,
-            padding: EdgeInsets.zero,
-            onChanged: max <= 0 ? null : (v) => setState(() => _dragValue = v),
-            onChangeEnd: (v) {
-              handler.seek(Duration(milliseconds: v.round()));
-              setState(() => _dragValue = null);
-            },
-          ),
-        ),
+        slider,
         const SizedBox(height: 6),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(formatDuration(Duration(milliseconds: value.round())), style: style),
-            Text(formatDuration(total), style: style),
-          ],
-        ),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [elapsed, duration]),
       ],
     );
   }
 }
 
 class _Controls extends ConsumerWidget {
-  const _Controls();
+  const _Controls({this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -428,18 +599,32 @@ class _Controls extends ConsumerWidget {
         state?.processingState == AudioProcessingState.buffering;
     // After a failure Play reloads the song, so it shows as Reload.
     final failed = state?.processingState == AudioProcessingState.error;
+    final playSize = compact ? 58.0 : 76.0;
+    final skipSize = compact ? 32.0 : 40.0;
+    final secondaryStyle = compact ? IconButton.styleFrom(padding: EdgeInsets.zero) : null;
+    Widget fit(Widget button) => compact ? Expanded(child: button) : button;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        IconButton(
-          icon: Icon(Icons.shuffle, color: queue.shuffle ? YtmColors.textPrimary : YtmColors.textSecondary),
-          onPressed: handler.toggleShuffle,
+        fit(
+          IconButton(
+            style: secondaryStyle,
+            icon: Icon(Icons.shuffle, color: queue.shuffle ? YtmColors.textPrimary : YtmColors.textSecondary),
+            onPressed: handler.toggleShuffle,
+          ),
         ),
-        IconButton(iconSize: 40, icon: const Icon(Icons.skip_previous), onPressed: handler.skipToPrevious),
+        fit(
+          IconButton(
+            style: secondaryStyle,
+            iconSize: skipSize,
+            icon: const Icon(Icons.skip_previous),
+            onPressed: handler.skipToPrevious,
+          ),
+        ),
         SizedBox(
-          width: 76,
-          height: 76,
+          width: playSize,
+          height: playSize,
           child: FilledButton(
             onPressed: playing ? handler.pause : handler.play,
             style: FilledButton.styleFrom(
@@ -460,17 +645,27 @@ class _Controls extends ConsumerWidget {
                         : playing
                         ? Icons.pause
                         : Icons.play_arrow,
-                    size: 44,
+                    size: compact ? 36 : 44,
                   ),
           ),
         ),
-        IconButton(iconSize: 40, icon: const Icon(Icons.skip_next), onPressed: handler.skipToNext),
-        IconButton(
-          icon: Icon(
-            queue.repeat == QueueRepeatMode.one ? Icons.repeat_one : Icons.repeat,
-            color: queue.repeat == QueueRepeatMode.off ? YtmColors.textSecondary : YtmColors.textPrimary,
+        fit(
+          IconButton(
+            style: secondaryStyle,
+            iconSize: skipSize,
+            icon: const Icon(Icons.skip_next),
+            onPressed: handler.skipToNext,
           ),
-          onPressed: handler.cycleRepeat,
+        ),
+        fit(
+          IconButton(
+            style: secondaryStyle,
+            icon: Icon(
+              queue.repeat == QueueRepeatMode.one ? Icons.repeat_one : Icons.repeat,
+              color: queue.repeat == QueueRepeatMode.off ? YtmColors.textSecondary : YtmColors.textPrimary,
+            ),
+            onPressed: handler.cycleRepeat,
+          ),
         ),
       ],
     );

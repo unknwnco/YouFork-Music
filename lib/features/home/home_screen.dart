@@ -8,11 +8,46 @@ import '../../ui/widgets/logo.dart';
 import '../../ui/widgets/shelves.dart';
 import '../../ui/widgets/states.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  static const _prefetchDistance = 600.0;
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _checkFeedAfterLayout();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _checkFeedAfterLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      if (position.hasContentDimensions && position.extentAfter < _prefetchDistance) {
+        ref.read(homeProvider.notifier).loadMore();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(homeProvider.select((home) => home.isLoading ? null : home.asData?.value.value), (previous, next) {
+      if (next != null && next.continuation != null && previous?.sections.length != next.sections.length) {
+        _checkFeedAfterLayout();
+      }
+    });
     final home = ref.watch(homeProvider);
     final controller = ref.read(homeProvider.notifier);
     final chips = home.value?.value.chips.where((c) => c.title != 'Podcasts').toList() ?? const <HomeChip>[];
@@ -24,10 +59,13 @@ class HomeScreen extends ConsumerWidget {
         onRefresh: () => ref.refresh(homeProvider.future),
         child: NotificationListener<ScrollNotification>(
           onNotification: (n) {
-            if (n.metrics.extentAfter < 600) controller.loadMore();
+            if (n.depth == 0 && n.metrics.axis == Axis.vertical && n.metrics.extentAfter < _prefetchDistance) {
+              controller.loadMore();
+            }
             return false;
           },
           child: CustomScrollView(
+            controller: _scroll,
             slivers: [
               const SliverAppBar(
                 floating: true,

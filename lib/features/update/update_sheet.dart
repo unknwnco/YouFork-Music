@@ -19,7 +19,13 @@ class RequiredUpdateScreen extends ConsumerWidget {
       UpdateFailed(:final update) => update,
       _ => null,
     };
-    final version = update?.version ?? (state is UpdateFailed ? state.requiredVersion : null);
+    final version =
+        update?.version ??
+        switch (state) {
+          UpdateChecking(:final requiredVersion) => requiredVersion,
+          UpdateFailed(:final requiredVersion) => requiredVersion,
+          _ => null,
+        };
     final error = state is UpdateFailed ? state.error : null;
     final message = switch (error?.code) {
       'INSTALL_PERMISSION' => text(
@@ -52,7 +58,7 @@ class RequiredUpdateScreen extends ConsumerWidget {
                 const Icon(Icons.system_update, size: 42),
                 const SizedBox(height: 20),
                 Text(
-                  state is UpdateChecking
+                  state is UpdateChecking && version == null
                       ? text('Checking version…', 'Comprobando versión…')
                       : text('Update required', 'Actualización obligatoria'),
                   style: Theme.of(context).textTheme.headlineSmall,

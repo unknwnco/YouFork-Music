@@ -155,13 +155,14 @@ YTItem? itemFromParts({
   String? videoId,
   String? setVideoId,
   String? playlistId,
+  Object? playEndpoint,
 }) {
   final browse = parseBrowseEndpoint(endpoint);
   final pageType = pageTypeOf(endpoint);
   final subtitle = sub.text;
 
   if (videoId != null || nav<Json>(endpoint, ['watchEndpoint', 'videoId']) != null) {
-    final type = _musicVideoType(endpoint);
+    final type = _musicVideoType(endpoint) ?? _musicVideoType(playEndpoint);
     return SongItem(
       videoId: videoId ?? nav<String>(endpoint, ['watchEndpoint', 'videoId'])!,
       title: title,
@@ -170,6 +171,7 @@ YTItem? itemFromParts({
       duration: sub.duration,
       thumbnails: thumbnails,
       isVideo: sub.typeLabel == 'Video' || (type != null && type != 'MUSIC_VIDEO_TYPE_ATV'),
+      isOfficialMusicVideo: type == 'MUSIC_VIDEO_TYPE_OMV',
       explicit: explicit,
       subtitle: subtitle,
       setVideoId: setVideoId,
@@ -304,6 +306,7 @@ YTItem? parseResponsiveListItem(Json r) {
     videoId: videoId,
     setVideoId: nav<String>(r, ['playlistItemData', 'playlistSetVideoId']),
     playlistId: nav<String>(playEndpoint, ['watchPlaylistEndpoint', 'playlistId']),
+    playEndpoint: playEndpoint,
   );
   if (item is! SongItem) return item;
   final (add, remove, inLibrary) = libraryTokens(r);
@@ -316,6 +319,7 @@ YTItem? parseResponsiveListItem(Json r) {
     duration: item.duration,
     thumbnails: item.thumbnails,
     isVideo: item.isVideo,
+    isOfficialMusicVideo: item.isOfficialMusicVideo,
     explicit: item.explicit,
     subtitle: item.subtitle,
     setVideoId: item.setVideoId,
@@ -339,6 +343,7 @@ SongItem? parsePlaylistPanelVideo(Json r) {
     duration: parseDuration(textOf(r['lengthText'])),
     thumbnails: parseThumbnails(r['thumbnail']),
     isVideo: type != null && type != 'MUSIC_VIDEO_TYPE_ATV',
+    isOfficialMusicVideo: type == 'MUSIC_VIDEO_TYPE_OMV',
     explicit: _isExplicit(r),
     subtitle: sub.text,
     setVideoId: r['playlistSetVideoId'] as String?,

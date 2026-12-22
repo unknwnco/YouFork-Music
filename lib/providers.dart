@@ -240,7 +240,9 @@ class UpdateIdle extends UpdateState {
 }
 
 class UpdateChecking extends UpdateState {
-  const UpdateChecking();
+  const UpdateChecking([this.requiredVersion]);
+
+  final String? requiredVersion;
 }
 
 class UpdateAvailable extends UpdateState {
@@ -293,13 +295,13 @@ class UpdateController extends Notifier<UpdateState> {
     if (!_updater.configured || _checking || state is UpdateDownloading || state is UpdateInstalling) return;
     _checking = true;
     String? required = _prefs.getString(_requiredKey);
-    if (state is UpdateIdle) state = const UpdateChecking();
     try {
       final installed = await _updater.appInfo();
       if (required != null && !isNewerVersion(required, installed.versionName)) {
         required = null;
         await _prefs.remove(_requiredKey);
       }
+      if (required != null) state = UpdateChecking(required);
       final update = await _updater.check();
       if (update != null && (required == null || !isNewerVersion(required, update.version))) {
         await _prefs.setString(_requiredKey, update.version);
@@ -496,6 +498,12 @@ final musicVideoProvider = FutureProvider.autoDispose.family<String?, String>((r
   return song == null ? null : ref.read(musicVideoFinderProvider).find(song);
 });
 
+/// When the full player is visible, prepare the link without starting a video player.
+final videoWarmupProvider = FutureProvider.autoDispose.family<void, String>((ref, videoId) async {
+  final quality = ref.watch(settingsProvider.select((settings) => settings.videoQuality));
+  await ref.read(streamResolverProvider).resolveVideo(videoId, quality);
+}, retry: (_, _) => null);
+
 /// Watched from the app root, so the handler gets its video output at startup.
 final videoOutputProvider = Provider<VideoOutput>((ref) {
   final handler = ref.read(audioHandlerProvider);
@@ -506,7 +514,6 @@ final videoOutputProvider = Provider<VideoOutput>((ref) {
       return song == null ? null : finder.find(song);
     },
     resolve: ref.read(streamResolverProvider).resolveVideo,
-    resolveHd: ref.read(streamResolverProvider).resolveVideoManifest,
     quality: () => ref.read(settingsProvider).videoQuality,
   );
   handler.video = video;
@@ -690,20 +697,23 @@ class HomeController extends AsyncNotifier<Paged<HomePage>> {
   }
 
   Future<void> loadMore() async {
-    final current = state.value;
-    if (current == null || !current.hasMore || current.loadingMore) return;
-    state = AsyncData(Paged(current.value, continuation: current.continuation, loadingMore: true));
+    final current = state.asData?.value;
+    if (state.isLoading || current == null || !current.hasMore || current.loadingMore) return;
+    final loading = Paged(current.value, continuation: current.continuation, loadingMore: true);
+    state = AsyncData(loading);
     try {
       final more = await ref.read(innerTubeProvider).sectionsContinuation(current.continuation!);
+      if (!ref.mounted || state.isLoading || !identical(state.asData?.value, loading)) return;
       final page = current.value;
+      final continuation = more.continuation == current.continuation ? null : more.continuation;
       state = AsyncData(
         Paged(
-          HomePage(chips: page.chips, sections: [...page.sections, ...more.sections], continuation: more.continuation),
-          continuation: more.continuation,
+          HomePage(chips: page.chips, sections: [...page.sections, ...more.sections], continuation: continuation),
+          continuation: continuation,
         ),
       );
     } catch (e) {
-      state = AsyncData(Paged(current.value, continuation: current.continuation));
+      if (ref.mounted && !state.isLoading && identical(state.asData?.value, loading)) state = AsyncData(current);
     }
   }
 }

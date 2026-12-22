@@ -1,8 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 
 class AudioStreamInfo {
   const AudioStreamInfo({
@@ -46,15 +43,15 @@ class AudioStreamInfo {
 }
 
 /// A stream for video mode, with the User-Agent its client requires: either YouTube's muxed 360p
-/// stream ([url]), or a local DASH manifest ([manifestPath]) joining HD video-only streams with audio.
+/// stream ([url]), or a DASH manifest ([manifest]) joining HD video-only streams with audio.
 class VideoStreamInfo {
-  const VideoStreamInfo({required this.url, required this.userAgent, this.height, this.manifestPath});
+  const VideoStreamInfo({required this.url, required this.userAgent, this.height, this.manifest});
 
   /// The muxed stream, or for a manifest one of the googlevideo URLs in it (for its expiry).
   final String url;
   final String userAgent;
   final int? height;
-  final String? manifestPath;
+  final String? manifest;
 
   DateTime? get expiresAt {
     final s = Uri.tryParse(url)?.queryParameters['expire'];
@@ -147,56 +144,75 @@ class StreamResolver {
   void clearCache() {
     _cache.clear();
     _videoCache.clear();
-    _manifestCache.clear();
+    _videoRequests.clear();
   }
 
   void invalidate(String videoId) {
     _cache.remove(videoId);
-    _videoCache.remove(videoId);
-    _manifestCache.removeWhere((k, _) => k.startsWith('$videoId/'));
+    _videoCache.removeWhere((key, _) => key.id == videoId);
+    _videoRequests.removeWhere((key, _) => key.id == videoId);
   }
 
-  final _videoCache = <String, VideoStreamInfo>{};
+  final _videoCache = <({String id, VideoQuality quality}), VideoStreamInfo>{};
+  final _videoRequests = <({String id, VideoQuality quality}), Future<VideoStreamInfo>>{};
 
-  /// Video mode: the muxed stream of a (music) video, at most 720p; in practice YouTube muxes 360p.
-  Future<VideoStreamInfo> resolveVideo(String videoId) async {
-    final cached = _videoCache[videoId];
+  /// Shares extraction between prewarming and playback. Only fresh signed URLs are reusable.
+  Future<VideoStreamInfo> resolveVideo(String videoId, VideoQuality quality) async {
+    final key = (id: videoId, quality: quality);
+    final cached = _videoCache.remove(key);
     final expiry = cached?.expiresAt;
     if (cached != null && expiry != null && expiry.isAfter(DateTime.now().add(const Duration(minutes: 10)))) {
+      _videoCache[key] = cached;
       return cached;
     }
+    final pending = _videoRequests[key];
+    if (pending != null) return pending;
+
+    final request = _resolveVideo(videoId, quality);
+    _videoRequests[key] = request;
+    try {
+      final info = await request;
+      if (identical(_videoRequests[key], request)) {
+        _videoCache[key] = info;
+        if (_videoCache.length > 12) _videoCache.remove(_videoCache.keys.first);
+      }
+      return info;
+    } finally {
+      if (identical(_videoRequests[key], request)) _videoRequests.remove(key);
+    }
+  }
+
+  Future<VideoStreamInfo> _resolveVideo(String videoId, VideoQuality quality) async {
+    if (quality == VideoQuality.dataSaver) return _resolveMuxedVideo(videoId);
+    try {
+      return await _resolveVideoManifest(videoId, quality);
+    } on StreamResolveException catch (e) {
+      if (e.code != 'NO_HD') rethrow;
+      return resolveVideo(videoId, VideoQuality.dataSaver);
+    }
+  }
+
+  /// The muxed stream, usually 360p.
+  Future<VideoStreamInfo> _resolveMuxedVideo(String videoId) async {
     try {
       final r = await _channel.invokeMapMethod<Object?, Object?>('getVideoStream', {
         'videoId': videoId,
         'hl': hl,
         'gl': gl,
       });
-      final info = VideoStreamInfo(
+      return VideoStreamInfo(
         url: r!['url'] as String,
         userAgent: r['userAgent'] as String,
         height: r['height'] as int?,
       );
-      _videoCache[videoId] = info;
-      return info;
     } on PlatformException catch (e) {
       throw StreamResolveException(e.code, e.message ?? 'Video extraction failed');
     }
   }
 
-  final _manifestCache = <String, VideoStreamInfo>{};
-
-  /// HD video mode: a DASH manifest of the video-only streams up to 1080p plus the audio, saved to a
-  /// local file that `video_player` (ExoPlayer) plays. Throws `NO_HD` when there's nothing to build it from.
-  Future<VideoStreamInfo> resolveVideoManifest(String videoId, VideoQuality quality) async {
-    final key = '$videoId/${quality.name}';
-    final cached = _manifestCache[key];
-    final expiry = cached?.expiresAt;
-    if (cached != null &&
-        expiry != null &&
-        expiry.isAfter(DateTime.now().add(const Duration(minutes: 10))) &&
-        File(cached.manifestPath!).existsSync()) {
-      return cached;
-    }
+  /// HD video mode: a DASH manifest of the video-only streams up to 1080p plus the audio.
+  /// Throws `NO_HD` when there's nothing to build it from.
+  Future<VideoStreamInfo> _resolveVideoManifest(String videoId, VideoQuality quality) async {
     final Map<Object?, Object?> r;
     try {
       r = (await _channel.invokeMapMethod<Object?, Object?>('getVideoManifest', {
@@ -210,18 +226,12 @@ class StreamResolver {
       throw StreamResolveException(e.code, e.message ?? 'Video extraction failed');
     }
     final mpd = r['mpd'] as String;
-    final dir = Directory('${(await getTemporaryDirectory()).path}/video');
-    await dir.create(recursive: true);
-    final file = File('${dir.path}/${videoId}_${quality.name}.mpd');
-    await file.writeAsString(mpd);
     final firstUrl = RegExp(r'<BaseURL>([^<]+)</BaseURL>').firstMatch(mpd)?.group(1)?.replaceAll('&amp;', '&') ?? '';
-    final info = VideoStreamInfo(
+    return VideoStreamInfo(
       url: firstUrl,
       userAgent: r['userAgent'] as String,
       height: r['height'] as int?,
-      manifestPath: file.path,
+      manifest: mpd,
     );
-    _manifestCache[key] = info;
-    return info;
   }
 }

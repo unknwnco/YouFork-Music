@@ -69,6 +69,7 @@ class MainActivity : AudioServiceActivity() {
     override fun onDestroy() {
         bubbleChannel?.setMethodCallHandler(null)
         bubble.close()
+        LockScreenLauncher.unregister()
         super.onDestroy()
     }
 
