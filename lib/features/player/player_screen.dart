@@ -220,19 +220,112 @@ class _PlayerArtwork extends StatelessWidget {
       return Center(
         child: video
             ? _VideoView(song: song, width: width)
-            : Hero(
-                tag: 'player-art',
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 30, offset: Offset(0, 10))],
-                  ),
-                  child: YtImage(thumbnails: song.thumbnails, size: width, radius: 8),
-                ),
-              ),
+            : _SwipeArtwork(key: ValueKey(song.videoId), song: song, width: width),
       );
     },
   );
+}
+
+class _SwipeArtwork extends ConsumerStatefulWidget {
+  const _SwipeArtwork({super.key, required this.song, required this.width});
+
+  final SongItem song;
+  final double width;
+
+  @override
+  ConsumerState<_SwipeArtwork> createState() => _SwipeArtworkState();
+}
+
+class _SwipeArtworkState extends ConsumerState<_SwipeArtwork> with SingleTickerProviderStateMixin {
+  late final _slide = AnimationController.unbounded(vsync: this);
+  bool _settling = false;
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
+
+  Future<void> _settle(double target, {int? index, QueueState? queue}) async {
+    if (_settling) return;
+    _settling = true;
+    try {
+      await _slide.animateTo(target, duration: const Duration(milliseconds: 200), curve: Curves.easeOutCubic).orCancel;
+      if (index != null && mounted) {
+        final handler = ref.read(audioHandlerProvider);
+        final current = handler.queueState.value;
+        if (identical(current, queue)) await handler.skipToQueueItem(index);
+      }
+    } on TickerCanceled {
+      // The player closed or switched songs before the animation finished.
+    } finally {
+      if (mounted) {
+        _slide.value = 0;
+        _settling = false;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final queue = ref.watch(queueStateProvider).value ?? const QueueState();
+    final next = queue.index + 1 < queue.songs.length
+        ? queue.index + 1
+        : queue.repeat == QueueRepeatMode.all && queue.songs.length > 1
+        ? 0
+        : null;
+    final previous = queue.index > 0 ? queue.index - 1 : null;
+    Widget cover(SongItem song) => YtImage(thumbnails: song.thumbnails, size: widget.width, radius: 8);
+    final currentCover = Hero(
+      tag: 'player-art',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 30, offset: Offset(0, 10))],
+        ),
+        child: cover(widget.song),
+      ),
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragUpdate: (details) {
+        if (_settling || queue.current?.videoId != widget.song.videoId) return;
+        _slide.value = (_slide.value + details.delta.dx / widget.width).clamp(
+              next == null ? 0.0 : -1.0,
+              previous == null ? 0.0 : 1.0,
+        );
+      },
+      onHorizontalDragCancel: () => unawaited(_settle(0)),
+      onHorizontalDragEnd: (details) {
+        final offset = _slide.value;
+        final velocity = details.primaryVelocity ?? 0;
+        final commit = offset.abs() >= 0.25 || (offset.abs() >= 0.05 && velocity * offset.sign >= 650);
+        final index = commit ? (offset > 0 ? previous : next) : null;
+        unawaited(_settle(index == null ? 0 : offset.sign, index: index, queue: queue));
+      },
+      child: AnimatedBuilder(
+        animation: _slide,
+        child: currentCover,
+        builder: (context, child) {
+          final offset = _slide.value;
+          if (offset == 0) return child!;
+          final neighbor = offset > 0 ? previous : next;
+          return ClipRect(
+            child: Stack(
+              children: [
+                if (neighbor != null)
+                  Transform.translate(
+                    offset: Offset((offset - offset.sign) * widget.width, 0),
+                    child: cover(queue.songs[neighbor]),
+                  ),
+                Transform.translate(offset: Offset(offset * widget.width, 0), child: child),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _TrackHeading extends ConsumerWidget {
@@ -244,6 +337,7 @@ class _TrackHeading extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
+    final artistStyle = text.bodyLarge?.copyWith(color: YtmColors.textSecondary);
     return SizedBox(
       width: double.infinity,
       child: Column(
@@ -256,16 +350,19 @@ class _TrackHeading extends ConsumerWidget {
             style: roomy ? text.headlineSmall : text.titleLarge,
           ),
           const SizedBox(height: 2),
-          GestureDetector(
-            onTap: () {
-              final artist = song.artists.where((a) => a.id != null).firstOrNull;
-              if (artist != null) openArtist(context, ref, artist.id!);
-            },
-            child: Text(
-              song.artistNames,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.bodyLarge?.copyWith(color: YtmColors.textSecondary),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < song.artists.length; i++) ...[
+                  if (i > 0) Text(', ', style: artistStyle),
+                  InkWell(
+                    onTap: song.artists[i].id == null ? null : () => openArtist(context, ref, song.artists[i].id!),
+                    child: Text(song.artists[i].name, style: artistStyle),
+                  ),
+                ],
+              ],
             ),
           ),
         ],

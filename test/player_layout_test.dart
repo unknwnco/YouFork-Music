@@ -20,6 +20,15 @@ const _song = SongItem(
 );
 
 class _Handler implements YouPipeAudioHandler {
+  _Handler(QueueState queue) : queueState = ValueNotifier(queue);
+
+  @override
+  final ValueNotifier<QueueState> queueState;
+  final skipped = <int>[];
+
+  @override
+  Future<void> skipToQueueItem(int index) async => skipped.add(index);
+
   @override
   final videoPreparing = ValueNotifier(false);
 
@@ -30,8 +39,9 @@ class _Handler implements YouPipeAudioHandler {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<void> _openPlayer(WidgetTester tester, {bool video = false}) async {
-  final handler = _Handler();
+Future<_Handler> _openPlayer(WidgetTester tester, {bool video = false, QueueState queue = const QueueState()}) async {
+  final handler = _Handler(queue);
+  addTearDown(handler.queueState.dispose);
   addTearDown(handler.videoPreparing.dispose);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final output = VideoOutput(
@@ -49,7 +59,7 @@ Future<void> _openPlayer(WidgetTester tester, {bool video = false}) async {
         videoUnavailableProvider.overrideWithValue(const {}),
         castStatusProvider.overrideWithValue(const CastStatus()),
         positionProvider.overrideWith((ref) => Stream.value(const Duration(seconds: 12))),
-        queueStateProvider.overrideWith((ref) => Stream.value(const QueueState())),
+        queueStateProvider.overrideWith((ref) => Stream.value(queue)),
         playbackStateProvider.overrideWith((ref) => Stream.value(PlaybackState())),
         isLikedProvider.overrideWith((ref, id) => Stream.value(false)),
       ],
@@ -62,9 +72,41 @@ Future<void> _openPlayer(WidgetTester tester, {bool video = false}) async {
     ),
   );
   await tester.pump();
+  return handler;
 }
 
 void main() {
+  testWidgets('artwork follows the finger, left selects next and right selects previous', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(432, 900));
+    final handler = await _openPlayer(
+      tester,
+      queue: const QueueState(
+        songs: [
+          SongItem(videoId: 'previous', title: 'Anterior', artists: []),
+          _song,
+          SongItem(videoId: 'next', title: 'Siguiente', artists: []),
+        ],
+        index: 1,
+      ),
+    );
+    final cover = find.byType(YtImage);
+    final center = tester.getCenter(cover);
+
+    for (final (dx, target) in [(-150.0, 2), (150.0, 0)]) {
+      final drag = await tester.startGesture(center);
+      await drag.moveBy(Offset(dx / 2, 0));
+      await drag.moveBy(Offset(dx / 2, 0));
+      await tester.pump();
+      expect((tester.getCenter(cover.last).dx - center.dx) * dx, greaterThan(0));
+      await drag.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
+      await tester.pump();
+      expect(handler.skipped.last, target);
+      expect(tester.getCenter(cover), center);
+    }
+  });
+
   testWidgets('rotating lays out the cover and controls side by side without clipping', (tester) async {
     await tester.binding.setSurfaceSize(const Size(432, 900));
     await _openPlayer(tester);
