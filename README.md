@@ -1,163 +1,126 @@
 <div align="center">
 
-<img src="assets/branding/youfork_music.svg" alt="YouFork Music logo" width="128" />
+<img src="assets/branding/youfork-music-readme.svg" alt="Logo de YouFork Music" width="128" />
 
 # YouFork Music
 
-An independent Android fork of [YouPipe Music](https://github.com/SanuSanal/YouPipe-Music), with background playback, a floating player, account switching, and English and Spanish interfaces.
+Cliente gratuito de YouTube Music para Android, con reproducción en segundo plano, controlador flotante y letras sincronizadas. Es un fork independiente de [YouPipe Music](https://github.com/SanuSanal/YouPipe-Music).
 
-See [release setup](docs/release.md) and [in-app update validation](docs/updates.md) for publishing and testing signed APKs.
+[![Versión](https://img.shields.io/github/v/release/unknwnco/YouFork-Music?include_prereleases&style=for-the-badge&color=FF0033&label=Versi%C3%B3n)](https://github.com/unknwnco/YouFork-Music/releases)
+[![Descargas](https://img.shields.io/github/downloads/unknwnco/YouFork-Music/total?style=for-the-badge&color=212121&label=Descargas)](https://github.com/unknwnco/YouFork-Music/releases)
 
 </div>
 
----
-
-## 📸 Screenshots
+## Capturas de pantalla
 
 <table align="center">
   <tr>
-    <td align="center"><img src="assets/screenshots/home.webp" width="200" alt="Home: Quick picks and moods" /><br/><sub><b>Home</b></sub></td>
-    <td align="center"><img src="assets/screenshots/player.webp" width="200" alt="Now playing, tinted from the artwork" /><br/><sub><b>Now playing</b></sub></td>
-    <td align="center"><img src="assets/screenshots/lockscreen.webp" width="200" alt="Full-screen lock screen player" /><br/><sub><b>Lock screen player</b></sub></td>
-    <td align="center"><img src="assets/screenshots/cast.webp" width="200" alt="Cast to a smart TV or Chromecast" /><br/><sub><b>Cast to your TV</b></sub></td>
+    <td align="center"><img src="assets/screenshots/home.webp" width="200" alt="Inicio con recomendaciones y categorías" /><br/><sub><b>Inicio</b></sub></td>
+    <td align="center"><img src="assets/screenshots/player.webp" width="200" alt="Reproductor con la portada y controles" /><br/><sub><b>Reproductor</b></sub></td>
+    <td align="center"><img src="assets/screenshots/lockscreen.webp" width="200" alt="Reproductor en pantalla de bloqueo" /><br/><sub><b>Pantalla de bloqueo</b></sub></td>
+    <td align="center"><img src="assets/screenshots/cast.webp" width="200" alt="Selector de dispositivos para transmitir" /><br/><sub><b>Transmitir</b></sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/screenshots/explore.webp" width="200" alt="Explore: new releases, charts, moods" /><br/><sub><b>Explore</b></sub></td>
-    <td align="center"><img src="assets/screenshots/album.webp" width="200" alt="Album page" /><br/><sub><b>Albums</b></sub></td>
-    <td align="center"><img src="assets/screenshots/upnext.webp" width="200" alt="Up next queue with endless radio" /><br/><sub><b>Up next</b></sub></td>
-    <td align="center"><img src="assets/screenshots/video.webp" width="200" alt="Video mode: the song's music video" /><br/><sub><b>Video mode</b></sub></td>
+    <td align="center"><img src="assets/screenshots/explore.webp" width="200" alt="Explorar novedades, listas y estados de ánimo" /><br/><sub><b>Explorar</b></sub></td>
+    <td align="center"><img src="assets/screenshots/album.webp" width="200" alt="Página de un álbum" /><br/><sub><b>Álbumes</b></sub></td>
+    <td align="center"><img src="assets/screenshots/upnext.webp" width="200" alt="Cola de canciones pendientes" /><br/><sub><b>A continuación</b></sub></td>
+    <td align="center"><img src="assets/screenshots/video.webp" width="200" alt="Reproductor en modo Video" /><br/><sub><b>Modo Video</b></sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="assets/screenshots/bubble.webp" width="200" alt="Controlador flotante de la burbuja sobre Android" /><br/><sub><b>Controlador de burbuja</b></sub></td>
+    <td colspan="2" align="center"><img src="assets/screenshots/lyrics.webp" width="200" alt="Letras sincronizadas en el reproductor" /><br/><sub><b>Letras</b></sub></td>
   </tr>
 </table>
 
----
+### En horizontal
 
-## ✨ Features
+<table align="center">
+  <tr>
+    <td align="center"><a href="assets/screenshots/landscape-player.webp"><img src="assets/screenshots/landscape-player.webp" width="420" alt="Reproductor en horizontal" /></a><br/><sub><b>Reproductor</b></sub></td>
+    <td align="center"><a href="assets/screenshots/landscape-video.webp"><img src="assets/screenshots/landscape-video.webp" width="420" alt="Modo Video en horizontal" /></a><br/><sub><b>Modo Video</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="assets/screenshots/landscape-upnext.webp"><img src="assets/screenshots/landscape-upnext.webp" width="420" alt="Cola de reproducción en horizontal" /></a><br/><sub><b>A continuación</b></sub></td>
+    <td align="center"><a href="assets/screenshots/landscape-lyrics.webp"><img src="assets/screenshots/landscape-lyrics.webp" width="420" alt="Letras sincronizadas en horizontal" /></a><br/><sub><b>Letras</b></sub></td>
+  </tr>
+</table>
 
-**Listen**
-- Everything from YouTube Music: songs, albums, artists, playlists, charts, moods and new releases
-- **No ads**, ever
-- Background playback with notification and lock-screen controls
-- An optional full-screen **lock screen player**: the album art fills the screen, with a clock and big controls
-- Switch any song to its **music video** with the Song/Video toggle
-- Endless radio and "Up next" from any song
-- Shuffle, repeat and queue editing
+Las capturas de reproducción usan una pista silenciosa, una portada y letras de demostración. La lista de transmisión muestra dispositivos de ejemplo.
 
-**Look & feel**
-- A familiar interface modelled on the YouTube Music app, so there's nothing new to learn
-- Dark theme, with album and playlist pages tinted in colours taken from the artwork
+## Funciones
 
-**Lyrics**
-- Synced, line-by-line lyrics (via [LRCLIB](https://lrclib.net)), with a fallback to YouTube Music lyrics
+### Reproducción
 
-**Sound**
-- Choose your audio quality
-- Built-in equalizer and loudness boost
-- Playback speed control
-- Skip the non-music intros, skits and outros in music videos (via [SponsorBlock](https://sponsor.ajay.app))
-- Sleep timer
+- Explora canciones, álbumes, artistas, playlists, novedades y listas de popularidad.
+- Escucha sin anuncios, en segundo plano y con controles en la notificación o en la pantalla de bloqueo.
+- Alterna entre **Canción** y **Video** cuando haya una versión compatible. YouFork Music da prioridad al video oficial del artista y puede usar otra versión de la misma canción si el oficial no está disponible.
+- Usa la radio continua, la reproducción aleatoria, la repetición y la cola **A continuación**.
+- Desliza la portada para pasar a la pista siguiente o volver a la anterior. Desliza hacia arriba desde el tirador para abrir la cola.
+- Usa el controlador flotante de la burbuja para cambiar de pista, pausar o continuar fuera de la app. El controlador condensado es el predeterminado y el compacto se puede habilitar en Configuración.
+- Ajusta la calidad, la velocidad, el ecualizador, la amplificación y el temporizador de apagado.
 
-**Offline & library**
-- Download songs for offline listening
-- Your own library on the device: liked songs, playlists, saved albums and listening history
-- **Optional** sign-in to YouTube Music to bring in your account's library, likes and personal recommendations. Everything works without an account too
+### Interfaz y biblioteca
 
-**Cast & car**
-- Cast to smart TVs and speakers (DLNA) or a Chromecast / Google TV
-- Android Auto support
+- Tema oscuro con colores extraídos de las portadas. Interfaz en español, inglés o el idioma del dispositivo.
+- Letras sincronizadas con [LRCLIB](https://lrclib.net) cuando estén disponibles, con letras de YouTube Music como alternativa.
+- Abre la página de cada artista por separado en las canciones con varios créditos, cuando el artista tenga un enlace disponible.
+- Descarga canciones para escuchar sin conexión y gestiona tus canciones favoritas, álbumes, listas e historial.
+- Inicia sesión de forma opcional para usar la biblioteca y las recomendaciones de tu cuenta. Cambia de canal desde la foto de perfil o desde Configuración.
+- Transmite a dispositivos compatibles con Chromecast o DLNA. La aplicación también ofrece integración con Android Auto.
 
----
+## Descarga
 
-## 📥 Download
+Descarga el APK desde las [releases de YouFork Music](https://github.com/unknwnco/YouFork-Music/releases). La versión 1.0.1 incluye un APK para Android ARM64. Android puede pedirte que autorices la instalación desde el navegador o el gestor de archivos.
 
-Grab the latest APK from the **[Releases page](https://github.com/SanuSanal/YouPipe-Music/releases/latest)** and install it on your phone.
+Consulta la [guía de publicación](docs/release.md) y la [validación del actualizador](docs/updates.md) para preparar y comprobar APK firmados.
 
-> [!NOTE]
-> YouPipe Music isn't on the Play Store. Android may ask you to allow installs from your browser or file manager the first time.
->
-> **Android Auto:** apps from outside the Play Store are hidden in the car until you turn them on. Open Android Auto's settings, tap **Version** about 10 times, then go to ⋮ → **Developer settings** → **Unknown sources**. If YP Music still isn't in the car's launcher, add it with **Customize launcher**.
+## Privacidad
 
----
+- YouFork Music no incluye servicios de publicidad, rastreo ni analítica propios.
+- La biblioteca local, el historial y las descargas se guardan en el dispositivo. Al iniciar sesión, las funciones de cuenta pueden consultar y sincronizar datos con YouTube Music.
+- El inicio de sesión es opcional y se realiza en la página de Google.
 
-## 🔒 Privacy
+## Créditos
 
-- No ads, no trackers, no analytics.
-- Your library, history and downloads stay on your device.
-- Signing in is optional. You sign in on Google's own page, and YouPipe Music never sees your password.
+- [YouPipe Music](https://github.com/SanuSanal/YouPipe-Music), proyecto de código abierto que sirve de base a YouFork Music.
+- [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), obtención de formatos de audio.
+- [just_audio](https://pub.dev/packages/just_audio) y [audio_service](https://pub.dev/packages/audio_service), reproducción y controles multimedia.
+- [LRCLIB](https://lrclib.net), letras sincronizadas.
+- [SponsorBlock](https://sponsor.ajay.app), saltos de segmentos.
+- [drift](https://pub.dev/packages/drift), base de datos de la biblioteca local.
 
----
-
-## ❤️ Support the project
-
-YouPipe Music is free and always will be. If it made your day a little better, you can buy me a coffee. Every bit helps keep the app alive and updated.
-
-<p align="center">
-  <a href="https://www.buymeacoffee.com/sanalm555k">
-    <img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=sanalm555k&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" alt="Buy me a coffee" height="48" />
-  </a>
-  &nbsp;
-  <a href="https://www.paypal.com/donate/?hosted_button_id=HBGNBZL5VRMTY">
-    <img src="https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate with PayPal" height="48" />
-  </a>
-  &nbsp;
-  <a href="https://revolut.me/sanalmyfyj">
-    <img src="https://img.shields.io/badge/Send-Revolut-191C1F?style=for-the-badge&logo=revolut&logoColor=white" alt="Send with Revolut" height="48" />
-  </a>
-</p>
-
-A ⭐ on this repo helps too!
-
----
-
-## 🙏 Credits
-
-YouPipe Music stands on the shoulders of these great open-source projects:
-
-- [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor): audio streams
-- [just_audio](https://pub.dev/packages/just_audio) and [audio_service](https://pub.dev/packages/audio_service): playback
-- [LRCLIB](https://lrclib.net): synced lyrics
-- [SponsorBlock](https://sponsor.ajay.app): skipping non-music segments
-- [drift](https://pub.dev/packages/drift): the local library database
+Si quieres apoyar al autor de YouPipe Music, puedes hacerlo por [Buy Me a Coffee](https://www.buymeacoffee.com/sanalm555k), [PayPal](https://www.paypal.com/donate/?hosted_button_id=HBGNBZL5VRMTY) o [Revolut](https://revolut.me/sanalmyfyj).
 
 <details>
-<summary><b>🛠️ For developers</b></summary>
+<summary><b>Para desarrolladores</b></summary>
 
-<br/>
+La navegación, la búsqueda y las funciones de cuenta usan un cliente Dart para InnerTube. NewPipeExtractor resuelve los formatos de reproducción en Android, `just_audio` reproduce el audio y `audio_service` gestiona la sesión multimedia. La biblioteca usa SQLite con `drift`.
 
-Browse, search and account features go through a pure-Dart client for YouTube Music's internal InnerTube API (`lib/innertube/`). Audio streams are resolved on Android by NewPipeExtractor. Playback runs on `just_audio` behind `audio_service`, and the library lives in SQLite via `drift`.
-
-Architecture and design decisions are in [`docs/`](docs/README.md). Read [`AGENTS.md`](AGENTS.md) before contributing.
-
-```
-lib/innertube/   InnerTube client, models, parsers
-lib/data/        stream resolver, drift database, library repository
-lib/player/      audio handler (queue, radio, shuffle/repeat)
-lib/features/    screens (home, explore, search, album, artist, playlist, library, player, settings)
-lib/ui/          theme, router, shell, shared widgets
-test/innertube/  parser tests against recorded fixtures + live API smoke tests
-```
+Consulta la [documentación de arquitectura](docs/architecture.md) y [AGENTS.md](AGENTS.md) antes de contribuir.
 
 ```bash
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs   # drift code
-flutter test                                              # parser tests (offline)
-flutter test --tags live --run-skipped                    # hits the real API
+dart run build_runner build --delete-conflicting-outputs
+flutter test
+flutter test --tags live --run-skipped
 flutter run
 ```
 
-If YouTube changes break browsing, re-record fixtures and refresh the client version in `lib/innertube/clients.dart`. If playback breaks, bump the NewPipeExtractor version in `android/app/build.gradle.kts` first.
-
 </details>
+
+## 📄 Licencia
+
+YouPipe Music se distribuye bajo la [Licencia Pública General de GNU v3.0](https://github.com/SanuSanal/YouPipe-Music/blob/main/LICENSE). Puedes usar, modificar y compartir el código. Si distribuyes una aplicación creada a partir de él, esa aplicación también debe ser compatible con la GPL y su código fuente debe estar disponible.
 
 ---
 
-## ⚖️ Disclaimer
+## ⚖️ Aviso legal
 
-1. YouPipe Music is an unofficial app. It is not affiliated with, endorsed by or connected to YouTube, Google LLC or any of their subsidiaries.
-2. All trademarks, and all music and content played in the app, belong to their respective owners.
-3. The app uses YouTube's private API, which is against YouTube's Terms of Service. It is meant for personal use and is distributed outside the Play Store.
-4. Use it at your own risk. The developer isn't responsible for any misuse or for issues arising from its use.
+1. YouFork Music es una aplicación no oficial. No está afiliada a YouTube, Google LLC ni a sus filiales, ni cuenta con su respaldo.
+2. Las marcas, la música y el contenido que se muestran o reproducen pertenecen a sus respectivos titulares.
+3. La aplicación usa interfaces internas de YouTube Music. Está destinada al uso personal y se distribuye fuera de Play Store.
+4. Úsala bajo tu propia responsabilidad. El desarrollador no se hace responsable del uso indebido ni de los problemas derivados del uso.
 
 <div align="center">
-<br/>
 <sub>Made with ♥ for music lovers</sub>
 </div>
